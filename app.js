@@ -30,6 +30,7 @@ function createDefaultState() {
 
 let state = loadState();
 let currentEditingProductId = null;
+const expandedTileKeys = new Set();
 
 function loadState() {
   try {
@@ -78,6 +79,62 @@ function escapeHtml(text) {
   const div = document.createElement("div");
   div.textContent = String(text ?? "");
   return div.innerHTML;
+}
+
+function toggleProductTile(context, productId) {
+  const key = `${context}:${productId}`;
+  if (expandedTileKeys.has(key)) {
+    expandedTileKeys.delete(key);
+  } else {
+    expandedTileKeys.add(key);
+  }
+  renderDashboard();
+  renderStock();
+}
+
+function renderCollapsibleProductTile(p, context) {
+  const low = isLowStock(p);
+  const inCourses = state.courses.some((c) => c.produitId === p.id);
+  const isExpanded = expandedTileKeys.has(`${context}:${p.id}`);
+
+  return `
+    <article class="item-card product-tile ${low ? "is-low" : ""} ${isExpanded ? "is-expanded" : ""}">
+      <button type="button" class="product-tile-header" data-toggle-tile="${context}" data-product-id="${p.id}" aria-expanded="${isExpanded}">
+        <span class="product-tile-name">${escapeHtml(p.nom)}</span>
+        <span class="product-tile-right">
+          ${low ? `<span class="tag tag-alert">Stock bas</span>` : ""}
+          <span class="product-tile-chevron">&#9662;</span>
+        </span>
+      </button>
+
+      <div class="product-tile-body">
+        <div class="item-meta">
+          <span class="tag tag-zone">${escapeHtml(getZoneName(p.zone))}</span>
+          <span class="tag">${escapeHtml(getCategoryName(p.categorie))}</span>
+          <span class="tag">${formatPrice(p.prix)}</span>
+        </div>
+
+        <div class="item-stock-line">
+          <span class="item-stock-qty">Stock : <strong>${p.quantite}</strong> ${escapeHtml(p.unite)}</span>
+          <span>Alerte &le; ${p.seuil}</span>
+        </div>
+
+        <div class="item-actions">
+          <div class="qty-stepper">
+            <button type="button" class="btn-qty" data-stock-delta="${p.id}" data-delta="-1" aria-label="Retirer 1">-</button>
+            <span class="qty-value">${p.quantite}</span>
+            <button type="button" class="btn-qty" data-stock-delta="${p.id}" data-delta="1" aria-label="Ajouter 1">+</button>
+          </div>
+          <div style="display:flex;gap:0.4rem;">
+            <button type="button" class="btn btn-accent btn-sm" data-add-product-course="${p.id}">
+              ${inCourses ? "+1 courses" : "+ Courses"}
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" data-open-product="${p.id}">Fiche</button>
+          </div>
+        </div>
+      </div>
+    </article>
+  `;
 }
 
 /* NAVIGATION ENTRE VUES */
@@ -194,6 +251,8 @@ function deleteCurrentProduct() {
   if (!currentEditingProductId) return;
   state.produits = state.produits.filter((p) => p.id !== currentEditingProductId);
   state.courses = state.courses.filter((c) => c.produitId !== currentEditingProductId);
+  expandedTileKeys.delete(`dashboard:${currentEditingProductId}`);
+  expandedTileKeys.delete(`stock:${currentEditingProductId}`);
   modalProduit.close();
   saveState();
 }
@@ -240,34 +299,7 @@ function renderDashboard() {
   }
 
   alertContainer.innerHTML = lowProducts
-    .map((p) => {
-      const inCourses = state.courses.some((c) => c.produitId === p.id);
-      return `
-        <article class="item-card is-low">
-          <div>
-            <div class="item-top">
-              <h3 class="item-title" data-open-product="${p.id}">${escapeHtml(p.nom)}</h3>
-              <span class="tag tag-alert">Stock bas</span>
-            </div>
-            <div class="item-meta">
-              <span class="tag tag-zone">${escapeHtml(getZoneName(p.zone))}</span>
-              <span class="tag">${escapeHtml(getCategoryName(p.categorie))}</span>
-              <span class="tag">${formatPrice(p.prix)}</span>
-            </div>
-          </div>
-          <div class="item-stock-line">
-            <span class="item-stock-qty">Stock : <strong>${p.quantite}</strong> ${escapeHtml(p.unite)}</span>
-            <span>Seuil : ${p.seuil}</span>
-          </div>
-          <div class="item-actions">
-            <button class="btn btn-secondary btn-sm" data-open-product="${p.id}">Fiche</button>
-            <button class="btn btn-accent btn-sm" data-add-product-course="${p.id}">
-              ${inCourses ? "+1 en courses" : "+ Liste de courses"}
-            </button>
-          </div>
-        </article>
-      `;
-    })
+    .map((p) => renderCollapsibleProductTile(p, "dashboard"))
     .join("");
 }
 
@@ -293,39 +325,7 @@ function renderStock() {
   }
 
   listEl.innerHTML = filtered
-    .map((p) => {
-      const low = isLowStock(p);
-      return `
-        <article class="item-card ${low ? "is-low" : ""}">
-          <div>
-            <div class="item-top">
-              <h3 class="item-title" data-open-product="${p.id}">${escapeHtml(p.nom)}</h3>
-              ${low ? `<span class="tag tag-alert">Stock bas</span>` : `<span class="tag">${formatPrice(p.prix)}</span>`}
-            </div>
-            <div class="item-meta">
-              <span class="tag tag-zone">${escapeHtml(getZoneName(p.zone))}</span>
-              <span class="tag">${escapeHtml(getCategoryName(p.categorie))}</span>
-              ${low ? `<span class="tag">${formatPrice(p.prix)}</span>` : ""}
-            </div>
-          </div>
-          <div class="item-stock-line">
-            <span class="item-stock-qty">En stock : <strong>${p.quantite}</strong> ${escapeHtml(p.unite)}</span>
-            <span>Alerte &le; ${p.seuil}</span>
-          </div>
-          <div class="item-actions">
-            <div class="qty-stepper">
-              <button type="button" class="btn-qty" data-stock-delta="${p.id}" data-delta="-1" aria-label="Retirer 1">-</button>
-              <span class="qty-value">${p.quantite}</span>
-              <button type="button" class="btn-qty" data-stock-delta="${p.id}" data-delta="1" aria-label="Ajouter 1">+</button>
-            </div>
-            <div style="display:flex;gap:0.4rem;">
-              <button type="button" class="btn btn-accent btn-sm" data-add-product-course="${p.id}">+ Courses</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-open-product="${p.id}">Fiche</button>
-            </div>
-          </div>
-        </article>
-      `;
-    })
+    .map((p) => renderCollapsibleProductTile(p, "stock"))
     .join("");
 }
 
@@ -635,6 +635,12 @@ function bindEvents() {
   });
 
   document.addEventListener("click", (e) => {
+    const toggleTileBtn = e.target.closest("[data-toggle-tile]");
+    if (toggleTileBtn) {
+      toggleProductTile(toggleTileBtn.dataset.toggleTile, toggleTileBtn.dataset.productId);
+      return;
+    }
+
     const openProdBtn = e.target.closest("[data-open-product]");
     if (openProdBtn) {
       openProductModal(openProdBtn.dataset.openProduct);
