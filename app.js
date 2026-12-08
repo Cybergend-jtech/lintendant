@@ -28,6 +28,17 @@ function createDefaultState() {
   };
 }
 
+function normalizeProduct(p) {
+  return {
+    ...p,
+    quantite: Math.max(0, Number(p.quantite) || 0),
+    enCours: Math.max(0, Number(p.enCours) || 0),
+    seuil: Math.max(0, Number(p.seuil) || 0),
+    prix: Math.max(0, Number(p.prix) || 0),
+    unite: p.unite || "unité(s)"
+  };
+}
+
 let state = loadState();
 let currentEditingProductId = null;
 const expandedTileKeys = new Set();
@@ -40,7 +51,7 @@ function loadState() {
     return {
       zones: Array.isArray(parsed.zones) && parsed.zones.length ? parsed.zones : [...DEFAULT_ZONES],
       categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : [...DEFAULT_CATEGORIES],
-      produits: Array.isArray(parsed.produits) ? parsed.produits : [],
+      produits: Array.isArray(parsed.produits) ? parsed.produits.map(normalizeProduct) : [],
       courses: Array.isArray(parsed.courses) ? parsed.courses : []
     };
   } catch (err) {
@@ -63,6 +74,7 @@ function formatPrice(val) {
   return `${num.toLocaleString("fr-FR")} XPF`;
 }
 
+/* L'alerte porte uniquement sur le stock en réserve, indépendamment des unités en cours d'utilisation */
 function isLowStock(produit) {
   return Number(produit.quantite) <= Number(produit.seuil);
 }
@@ -96,12 +108,16 @@ function renderCollapsibleProductTile(p, context) {
   const low = isLowStock(p);
   const inCourses = state.courses.some((c) => c.produitId === p.id);
   const isExpanded = expandedTileKeys.has(`${context}:${p.id}`);
+  const stockQty = Number(p.quantite) || 0;
+  const inUseQty = Number(p.enCours) || 0;
+  const totalFoyer = Number((stockQty + inUseQty).toFixed(2));
 
   return `
     <article class="item-card product-tile ${low ? "is-low" : ""} ${isExpanded ? "is-expanded" : ""}">
       <button type="button" class="product-tile-header" data-toggle-tile="${context}" data-product-id="${p.id}" aria-expanded="${isExpanded}">
         <span class="product-tile-name">${escapeHtml(p.nom)}</span>
         <span class="product-tile-right">
+          ${inUseQty > 0 ? `<span class="tag tag-inuse">${inUseQty} en cours</span>` : ""}
           ${low ? `<span class="tag tag-alert">Stock bas</span>` : ""}
           <span class="product-tile-chevron">&#9662;</span>
         </span>
@@ -114,16 +130,31 @@ function renderCollapsibleProductTile(p, context) {
           <span class="tag">${formatPrice(p.prix)}</span>
         </div>
 
-        <div class="item-stock-line">
-          <span class="item-stock-qty">Stock : <strong>${p.quantite}</strong> ${escapeHtml(p.unite)}</span>
-          <span>Alerte &le; ${p.seuil}</span>
+        <div class="stock-counters-grid">
+          <div class="stock-counter-box">
+            <span class="stock-counter-label">En stock (réserve)</span>
+            <span class="stock-counter-val">${stockQty} ${escapeHtml(p.unite)}</span>
+            <span class="stock-counter-sub">Alerte &le; ${p.seuil}</span>
+          </div>
+          <div class="stock-counter-box">
+            <span class="stock-counter-label">En cours d'utilisation</span>
+            <span class="stock-counter-val">${inUseQty} ${escapeHtml(p.unite)}</span>
+            <span class="stock-counter-sub">Total foyer : ${totalFoyer}</span>
+          </div>
+        </div>
+
+        <div class="inuse-controls">
+          <button type="button" class="btn btn-secondary btn-sm" data-open-from-stock="${p.id}" ${stockQty < 1 ? "disabled" : ""}>
+            Entamer (-1 stock / +1 en cours)
+          </button>
+          ${inUseQty > 0 ? `<button type="button" class="btn btn-secondary btn-sm" data-finish-inuse="${p.id}">Terminé (-1 en cours)</button>` : ""}
         </div>
 
         <div class="item-actions">
-          <div class="qty-stepper">
-            <button type="button" class="btn-qty" data-stock-delta="${p.id}" data-delta="-1" aria-label="Retirer 1">-</button>
-            <span class="qty-value">${p.quantite}</span>
-            <button type="button" class="btn-qty" data-stock-delta="${p.id}" data-delta="1" aria-label="Ajouter 1">+</button>
+          <div class="qty-stepper" title="Ajuster le stock en réserve">
+            <button type="button" class="btn-qty" data-stock-delta="${p.id}" data-delta="-1" aria-label="Retirer 1 du stock">-</button>
+            <span class="qty-value">${stockQty}</span>
+            <button type="button" class="btn-qty" data-stock-delta="${p.id}" data-delta="1" aria-label="Ajouter 1 au stock">+</button>
           </div>
           <div style="display:flex;gap:0.4rem;">
             <button type="button" class="btn btn-accent btn-sm" data-add-product-course="${p.id}">
@@ -182,6 +213,7 @@ function openProductModal(productId = null) {
     document.getElementById("produit-nom").value = prod.nom;
     populateProductSelects(getZoneName(prod.zone), getCategoryName(prod.categorie));
     document.getElementById("produit-quantite").value = prod.quantite;
+    document.getElementById("produit-encours").value = prod.enCours || 0;
     document.getElementById("produit-unite").value = prod.unite || "unité(s)";
     document.getElementById("produit-seuil").value = prod.seuil;
     document.getElementById("produit-prix").value = prod.prix || 0;
@@ -192,6 +224,7 @@ function openProductModal(productId = null) {
     document.getElementById("produit-id").value = "";
     populateProductSelects(state.zones[0] || "", state.categories[0] || "");
     document.getElementById("produit-quantite").value = 1;
+    document.getElementById("produit-encours").value = 0;
     document.getElementById("produit-unite").value = "unité(s)";
     document.getElementById("produit-seuil").value = 1;
     document.getElementById("produit-prix").value = 0;
@@ -210,6 +243,7 @@ function saveProductFromForm(event) {
   const zone = document.getElementById("produit-zone").value;
   const categorie = document.getElementById("produit-categorie").value;
   const quantite = Math.max(0, Number(document.getElementById("produit-quantite").value) || 0);
+  const enCours = Math.max(0, Number(document.getElementById("produit-encours").value) || 0);
   const unite = document.getElementById("produit-unite").value.trim() || "unité(s)";
   const seuil = Math.max(0, Number(document.getElementById("produit-seuil").value) || 0);
   const prix = Math.max(0, Number(document.getElementById("produit-prix").value) || 0);
@@ -223,6 +257,7 @@ function saveProductFromForm(event) {
         zone,
         categorie,
         quantite,
+        enCours,
         unite,
         seuil,
         prix,
@@ -236,6 +271,7 @@ function saveProductFromForm(event) {
       zone,
       categorie,
       quantite,
+      enCours,
       unite,
       seuil,
       prix,
@@ -257,7 +293,7 @@ function deleteCurrentProduct() {
   saveState();
 }
 
-/* STOCK & ALERTES */
+/* STOCK, EN COURS D'UTILISATION & ALERTES */
 function adjustStockQuantity(productId, delta) {
   const prod = state.produits.find((p) => p.id === productId);
   if (!prod) return;
@@ -266,10 +302,27 @@ function adjustStockQuantity(productId, delta) {
   saveState();
 }
 
+function moveOneFromStockToInUse(productId) {
+  const prod = state.produits.find((p) => p.id === productId);
+  if (!prod || Number(prod.quantite) < 1) return;
+  prod.quantite = Math.max(0, Number((Number(prod.quantite) - 1).toFixed(2)));
+  prod.enCours = Number(((Number(prod.enCours) || 0) + 1).toFixed(2));
+  prod.misAJourLe = new Date().toISOString();
+  saveState();
+}
+
+function finishOneInUse(productId) {
+  const prod = state.produits.find((p) => p.id === productId);
+  if (!prod || Number(prod.enCours) <= 0) return;
+  prod.enCours = Math.max(0, Number((Number(prod.enCours) - 1).toFixed(2)));
+  prod.misAJourLe = new Date().toISOString();
+  saveState();
+}
+
 function renderDashboard() {
   const lowProducts = state.produits.filter(isLowStock);
   const totalStockValue = state.produits.reduce(
-    (sum, p) => sum + (Number(p.quantite) || 0) * (Number(p.prix) || 0),
+    (sum, p) => sum + ((Number(p.quantite) || 0) + (Number(p.enCours) || 0)) * (Number(p.prix) || 0),
     0
   );
 
@@ -287,7 +340,7 @@ function renderDashboard() {
       <span class="stat-value accent">${state.courses.length}</span>
     </div>
     <div class="stat-card">
-      <span class="stat-label">Valeur estimée du stock</span>
+      <span class="stat-label">Valeur estimée du foyer</span>
       <span class="stat-value">${formatPrice(totalStockValue)}</span>
     </div>
   `;
@@ -425,7 +478,7 @@ function renderCourses() {
   selectProd.innerHTML =
     `<option value="">Ajouter depuis la liste globale des produits...</option>` +
     state.produits
-      .map((p) => `<option value="${p.id}">${escapeHtml(p.nom)} (${escapeHtml(getZoneName(p.zone))} — stock: ${p.quantite})</option>`)
+      .map((p) => `<option value="${p.id}">${escapeHtml(p.nom)} (${escapeHtml(getZoneName(p.zone))} — stock: ${p.quantite} | en cours: ${p.enCours || 0})</option>`)
       .join("");
   selectProd.value = currentVal;
 
@@ -553,7 +606,7 @@ function importJsonFile(file) {
       state = {
         zones: Array.isArray(parsed.zones) && parsed.zones.length ? parsed.zones : [...DEFAULT_ZONES],
         categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : [...DEFAULT_CATEGORIES],
-        produits: Array.isArray(parsed.produits) ? parsed.produits : [],
+        produits: Array.isArray(parsed.produits) ? parsed.produits.map(normalizeProduct) : [],
         courses: Array.isArray(parsed.courses) ? parsed.courses : []
       };
       saveState();
@@ -638,6 +691,18 @@ function bindEvents() {
     const toggleTileBtn = e.target.closest("[data-toggle-tile]");
     if (toggleTileBtn) {
       toggleProductTile(toggleTileBtn.dataset.toggleTile, toggleTileBtn.dataset.productId);
+      return;
+    }
+
+    const openFromStockBtn = e.target.closest("[data-open-from-stock]");
+    if (openFromStockBtn) {
+      moveOneFromStockToInUse(openFromStockBtn.dataset.openFromStock);
+      return;
+    }
+
+    const finishInUseBtn = e.target.closest("[data-finish-inuse]");
+    if (finishInUseBtn) {
+      finishOneInUse(finishInUseBtn.dataset.finishInuse);
       return;
     }
 
