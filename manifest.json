@@ -1,0 +1,18 @@
+{
+  "name": "L'Intendant - Gestion de maison",
+  "short_name": "L'Intendant",
+  "description": "Gestion des stocks du foyer et liste de courses",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f2027",
+  "theme_color": "#162d36",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon-intendant.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

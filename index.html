@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>L'Intendant</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icon-intendant.png">
+  <link rel="apple-touch-icon" href="./icon-intendant.png">
+  <meta name="theme-color" content="#162d36">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <img src="./icon-intendant.png" alt="Logo L'Intendant" class="brand-logo">
+      <div>
+        <h1>L'Intendant</h1>
+        <span class="subtitle">Stocks &amp; Courses du foyer</span>
+      </div>
+    </div>
+    <button id="btn-nouveau-produit" class="btn btn-primary">+ Produit</button>
+  </header>
+
+  <nav class="app-nav" role="tablist">
+    <button class="nav-btn active" data-view="view-dashboard">
+      Alertes <span id="badge-alertes" class="badge badge-danger">0</span>
+    </button>
+    <button class="nav-btn" data-view="view-stock">
+      Stock <span id="badge-stock" class="badge">0</span>
+    </button>
+    <button class="nav-btn" data-view="view-courses">
+      Courses <span id="badge-courses" class="badge badge-accent">0</span>
+    </button>
+    <button class="nav-btn" data-view="view-parametres">
+      Paramètres
+    </button>
+  </nav>
+
+  <main class="app-main">
+    <!-- VUE 1 : TABLEAU DE BORD & ALERTES STOCK BAS -->
+    <section id="view-dashboard" class="view active">
+      <div class="stats-grid" id="dashboard-stats"></div>
+      <div class="section-header">
+        <h2>Alertes de stock bas</h2>
+        <button id="btn-tout-courses" class="btn btn-secondary btn-sm">Tout ajouter aux courses</button>
+      </div>
+      <div id="liste-alertes" class="cards-list"></div>
+    </section>
+
+    <!-- VUE 2 : INVENTAIRE / STOCK -->
+    <section id="view-stock" class="view">
+      <div class="filters-bar">
+        <input type="search" id="filtre-recherche" placeholder="Rechercher un produit...">
+        <select id="filtre-zone"><option value="">Toutes les zones</option></select>
+        <select id="filtre-categorie"><option value="">Toutes les catégories</option></select>
+        <select id="filtre-etat">
+          <option value="">Tous les états</option>
+          <option value="bas">Stock bas / Rupture</option>
+          <option value="ok">Stock suffisant</option>
+        </select>
+      </div>
+      <div id="liste-produits" class="cards-list"></div>
+    </section>
+
+    <!-- VUE 3 : LISTE DE COURSES -->
+    <section id="view-courses" class="view">
+      <div class="courses-add-bar">
+        <select id="select-produit-course">
+          <option value="">Ajouter depuis la liste globale des produits...</option>
+        </select>
+        <button id="btn-ajouter-depuis-liste" class="btn btn-primary">Ajouter</button>
+      </div>
+      <div class="courses-add-bar">
+        <input type="text" id="input-course-libre" placeholder="Ou saisir un article ponctuel libre...">
+        <button id="btn-ajouter-libre" class="btn btn-secondary">Ajouter libre</button>
+      </div>
+      <div class="section-header">
+        <h2>Articles à acheter <span id="total-estime-courses" class="price-tag"></span></h2>
+        <button id="btn-valider-courses" class="btn btn-success btn-sm">Valider les achats cochés</button>
+      </div>
+      <div id="liste-courses" class="cards-list"></div>
+    </section>
+
+    <!-- VUE 4 : PARAMÈTRES (ZONES, CATÉGORIES, SAUVEGARDE) -->
+    <section id="view-parametres" class="view">
+      <div class="param-grid">
+        <div class="param-card">
+          <h2>Zones de stockage</h2>
+          <form id="form-ajout-zone" class="inline-form">
+            <input type="text" id="input-nouvelle-zone" placeholder="Nouvelle zone (ex: Garage)" required>
+            <button type="submit" class="btn btn-primary">Ajouter</button>
+          </form>
+          <ul id="liste-zones-param" class="param-list"></ul>
+        </div>
+
+        <div class="param-card">
+          <h2>Catégories de produits</h2>
+          <form id="form-ajout-categorie" class="inline-form">
+            <input type="text" id="input-nouvelle-categorie" placeholder="Nouvelle catégorie (ex: Épicerie)" required>
+            <button type="submit" class="btn btn-primary">Ajouter</button>
+          </form>
+          <ul id="liste-categories-param" class="param-list"></ul>
+        </div>
+      </div>
+
+      <div class="param-card backup-card">
+        <h2>Sauvegarde &amp; Synchronisation JSON</h2>
+        <p>Exporte tes données pour les transférer entre ton PC et ton téléphone ou conserver une copie de sécurité.</p>
+        <div class="backup-actions">
+          <button id="btn-export-json" class="btn btn-secondary">Exporter mes données (.json)</button>
+          <label class="btn btn-secondary file-label">
+            Importer un fichier (.json)
+            <input type="file" id="input-import-json" accept=".json" hidden>
+          </label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODALE FICHE PRODUIT (CRÉATION / ÉDITION / DÉTAIL) -->
+  <dialog id="modal-produit" class="modal">
+    <form id="form-produit" method="dialog">
+      <div class="modal-header">
+        <h2 id="modal-produit-titre">Fiche produit</h2>
+        <button type="button" id="btn-fermer-modal" class="btn-icon" aria-label="Fermer">&times;</button>
+      </div>
+
+      <input type="hidden" id="produit-id">
+
+      <div class="form-group">
+        <label for="produit-nom">Nom du produit *</label>
+        <input type="text" id="produit-nom" required placeholder="Ex: Lessive liquide, Papier toilette...">
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="produit-zone">Zone de stockage *</label>
+          <select id="produit-zone" required></select>
+        </div>
+        <div class="form-group">
+          <label for="produit-categorie">Catégorie *</label>
+          <select id="produit-categorie" required></select>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="produit-quantite">Quantité en stock *</label>
+          <input type="number" id="produit-quantite" min="0" step="0.1" value="1" required>
+        </div>
+        <div class="form-group">
+          <label for="produit-unite">Unité</label>
+          <input type="text" id="produit-unite" value="unité(s)" placeholder="unité(s), L, kg, pack...">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="produit-seuil">Seuil d'alerte stock bas *</label>
+          <input type="number" id="produit-seuil" min="0" step="0.1" value="1" required>
+        </div>
+        <div class="form-group">
+          <label for="produit-prix">Prix d'achat unitaire (XPF)</label>
+          <input type="number" id="produit-prix" min="0" step="1" value="0">
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btn-fiche-vers-courses" class="btn btn-accent">+ Liste de courses</button>
+        <div class="modal-footer-right">
+          <button type="button" id="btn-supprimer-produit" class="btn btn-danger hidden">Supprimer</button>
+          <button type="submit" class="btn btn-primary">Enregistrer</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="./app.js"></script>
+</body>
+</html>
