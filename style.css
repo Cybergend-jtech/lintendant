@@ -218,15 +218,15 @@ body {
 .filters-bar select,
 .courses-add-bar input,
 .courses-add-bar select,
-.inline-form input,
-.form-group input,
-.form-group select {
+.inline-form input {
   background-color: var(--bg-input);
   color: var(--text-main);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
-  padding: 0.55rem 0.7rem;
+  height: 38px;
+  padding: 0 0.7rem;
   font-size: 0.92rem;
+  text-align: left;
   flex: 1 1 160px;
 }
 
@@ -234,9 +234,7 @@ body {
 .filters-bar select:focus,
 .courses-add-bar input:focus,
 .courses-add-bar select:focus,
-.inline-form input:focus,
-.form-group input:focus,
-.form-group select:focus {
+.inline-form input:focus {
   outline: none;
   border-color: var(--primary);
 }
@@ -373,7 +371,8 @@ body {
 .btn {
   border: none;
   border-radius: var(--radius-sm);
-  padding: 0.55rem 0.9rem;
+  height: 38px;
+  padding: 0 0.9rem;
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
@@ -382,10 +381,12 @@ body {
   justify-content: center;
   gap: 0.35rem;
   transition: background-color 0.15s ease;
+  white-space: nowrap;
 }
 
 .btn-sm {
-  padding: 0.4rem 0.7rem;
+  height: 32px;
+  padding: 0 0.7rem;
   font-size: 0.82rem;
 }
 
@@ -523,9 +524,11 @@ body {
 }
 
 /* MODALE FICHE PRODUIT */
-.modal {
+dialog.modal {
   margin: auto;
   width: min(94vw, 500px);
+  max-height: 90vh;
+  overflow-y: auto;
   background-color: var(--bg-surface);
   color: var(--text-main);
   border: 1px solid var(--border-color);
@@ -533,8 +536,12 @@ body {
   padding: 1.25rem;
 }
 
-.modal::backdrop {
+dialog.modal::backdrop {
   background-color: rgba(5, 11, 14, 0.75);
+}
+
+dialog.modal form {
+  display: block;
 }
 
 .modal-header {
@@ -548,32 +555,44 @@ body {
   font-size: 1.15rem;
 }
 
-.modal .form-group {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.35rem;
+dialog.modal .form-group {
+  display: block;
   margin-bottom: 0.85rem;
   min-width: 0;
 }
 
-.modal .form-group label {
+dialog.modal .form-group label {
+  display: block;
   font-size: 0.84rem;
   color: var(--text-muted);
   text-align: left;
+  margin-bottom: 0.3rem;
 }
 
-.modal .form-group input,
-.modal .form-group select {
+dialog.modal .form-group input,
+dialog.modal .form-group select {
+  display: block;
   width: 100%;
-  min-height: 38px;
-  padding: 0.45rem 0.65rem;
+  height: 36px;
+  min-height: 36px;
+  max-height: 36px;
+  line-height: 34px;
+  padding: 0 0.65rem;
   font-size: 0.92rem;
   text-align: left;
-  flex: none;
+  background-color: var(--bg-input);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
 }
 
-.modal .form-row {
+dialog.modal .form-group input:focus,
+dialog.modal .form-group select:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+dialog.modal .form-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
@@ -598,7 +617,7 @@ body {
 }
 
 @media (max-width: 560px) {
-  .modal .form-row {
+  dialog.modal .form-row {
     grid-template-columns: 1fr;
   }
 
