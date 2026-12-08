@@ -525,7 +525,7 @@ body {
 /* MODALE FICHE PRODUIT */
 .modal {
   margin: auto;
-  width: min(94vw, 520px);
+  width: min(94vw, 500px);
   background-color: var(--bg-surface);
   color: var(--text-main);
   border: 1px solid var(--border-color);
@@ -548,22 +548,36 @@ body {
   font-size: 1.15rem;
 }
 
-.form-group {
+.modal .form-group {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 0.35rem;
   margin-bottom: 0.85rem;
+  min-width: 0;
 }
 
-.form-group label {
-  font-size: 0.85rem;
+.modal .form-group label {
+  font-size: 0.84rem;
   color: var(--text-muted);
+  text-align: left;
 }
 
-.form-row {
+.modal .form-group input,
+.modal .form-group select {
+  width: 100%;
+  min-height: 38px;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.92rem;
+  text-align: left;
+  flex: none;
+}
+
+.modal .form-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
+  align-items: start;
 }
 
 .modal-footer {
@@ -584,7 +598,7 @@ body {
 }
 
 @media (max-width: 560px) {
-  .form-row {
+  .modal .form-row {
     grid-template-columns: 1fr;
   }
 
